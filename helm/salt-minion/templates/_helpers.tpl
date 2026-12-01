@@ -1,4 +1,21 @@
 {{/* Validation */}}
+{{- define "salt-minion.validateExtraConfig" -}}
+{{- if and (hasKey .Values.agent "extraConfig") (not (kindIs "map" .Values.agent.extraConfig)) -}}
+{{- fail "agent.extraConfig must be a mapping" -}}
+{{- end -}}
+{{- range $name, $config := .Values.agent.extraConfig -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]*$" $name)) (gt (len $name) 248) -}}
+{{- fail (printf "invalid agent.extraConfig filename %q" $name) -}}
+{{- end -}}
+{{- if has $name (list "10-master" "15-fips" "20-runtime") -}}
+{{- fail (printf "agent.extraConfig filename %q is reserved by the minion image" $name) -}}
+{{- end -}}
+{{- if not (kindIs "map" $config) -}}
+{{- fail (printf "agent.extraConfig.%s must be a mapping" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "salt-minion.validateKeyPair" -}}
 {{- $minion := .Values.agent.minion -}}
 {{- if ne (empty $minion.privateKeyB64) (empty $minion.publicKeyB64) -}}
@@ -14,6 +31,18 @@
 {{- end -}}
 
 {{/* Values */}}
+{{- define "salt-minion.extraConfigMapName" -}}
+{{- printf "%s-minion-config" .Release.Name -}}
+{{- end -}}
+
+{{- define "salt-minion.extraConfigVolumeName" -}}
+minion-extra-config
+{{- end -}}
+
+{{- define "salt-minion.extraConfigFileName" -}}
+{{- printf "%s.conf" . -}}
+{{- end -}}
+
 {{- define "salt-minion.keySecretName" -}}
 {{- .Values.agent.minion.keySecretName | default (printf "%s-keys" .Release.Name) -}}
 {{- end -}}
