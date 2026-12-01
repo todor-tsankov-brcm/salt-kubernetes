@@ -46,6 +46,28 @@ agent:
   # (<idPrefix>-<ordinal>) and its own keypair - this is not plain scaling of
   # one identity. With more than one replica see minion.keySecretName below.
   replicas: 1
+  # Additional Kubernetes env entries for the minion container.
+  # Example (replace the empty list below):
+  # extraEnv:
+  #   - name: EXAMPLE_SETTING
+  #     value: "example-value"
+  extraEnv: []
+  # Additional non-secret minion configuration files, keyed by filename
+  # without .conf. Each mapping is written as YAML to
+  # /etc/salt/minion.d/<filename>.conf in the minion container.
+  # Prefix filenames with numbers to make their load order predictable.
+  # Example (replace the empty mapping below):
+  # extraConfig:
+  #   10-extra-grains:
+  #     grains:
+  #       example_role: example-value
+  # This creates /etc/salt/minion.d/10-extra-grains.conf with:
+  #   grains:
+  #     example_role: example-value
+  extraConfig: {}
+  # Additional Kubernetes volumes and mounts for the minion container.
+  extraVolumes: []
+  extraVolumeMounts: []
   # Salt master address. Required when authMode=in_cluster. Also accepts a
   # list, for Salt's native multi-master mode
   # (https://docs.saltproject.io/en/3008/topics/tutorials/multimaster.html) -
@@ -193,4 +215,3 @@ rbac:
   customRoleRules: []
   # Optional custom rules for the ClusterRole (list of rule objects). Ignored if fullAccess is true.
   customClusterRoleRules: []
-

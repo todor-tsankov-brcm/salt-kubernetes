@@ -2,6 +2,115 @@ suite: minion statefulset
 templates:
   - templates/statefulset.yaml
 tests:
+  - it: renders without extraConfig when upgrading with older values
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.extraConfig: null
+    asserts:
+      - isKind:
+          of: StatefulSet
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name == "minion-extra-config")]
+
+  - it: preserves literal strings and valueFrom entries
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.extraEnv:
+        - name: QUOTED
+          value: "O'Brien: yes\nsecond line"
+        - name: LITERAL
+          value: '{{ .Values.agent.replicas }}'
+        - name: SOURCE
+          valueFrom:
+            configMapKeyRef:
+              name: example-config
+              key: key
+              optional: false
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].env[?(@.name == "QUOTED")].value
+          value: "O'Brien: yes\nsecond line"
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].env[?(@.name == "LITERAL")].value
+          value: '{{ .Values.agent.replicas }}'
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].env[?(@.name == "SOURCE")].valueFrom.configMapKeyRef
+          value:
+            name: example-config
+            key: key
+            optional: false
+
+  - it: mounts each extra configuration file without replacing the config directory
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.extraConfig:
+        example-one:
+          example_config:
+            setting: example-value
+        example-two:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].volumeMounts[?(@.mountPath == "/etc/salt/minion.d/example-one.conf")]
+          value:
+            name: minion-extra-config
+            mountPath: /etc/salt/minion.d/example-one.conf
+            subPath: example-one.conf
+            readOnly: true
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].volumeMounts[?(@.mountPath == "/etc/salt/minion.d/example-two.conf")].subPath
+          value: example-two.conf
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "minion-extra-config")].configMap.name
+          value: RELEASE-NAME-minion-config
+      - exists:
+          path: spec.template.metadata.annotations["checksum/extra-config"]
+
+  - it: rejects a reserved configuration filename
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.extraConfig.20-runtime.example_key: example-value
+    asserts:
+      - failedTemplate:
+          errorMessage: 'agent.extraConfig filename "20-runtime" is reserved by the minion image'
+
+  - it: rejects invalid configuration filenames
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.extraConfig:
+        bad/name:
+          example_key: example-value
+    asserts:
+      - failedTemplate:
+          errorMessage: 'invalid agent.extraConfig filename "bad/name"'
+
+  - it: rejects non-mapping configuration files
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.extraConfig.bad: invalid
+    asserts:
+      - failedTemplate:
+          errorMessage: agent.extraConfig.bad must be a mapping
+
+  - it: passes additional environment variables to the minion
+    set:
+      agent.minion.keySecretName: existing-keys
+      agent.replicas: 3
+      agent.extraEnv:
+        - name: EXAMPLE_POD_INDEX
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['apps.kubernetes.io/pod-index']
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].env[?(@.name == "EXAMPLE_POD_INDEX")].valueFrom.fieldRef.fieldPath
+          value: metadata.labels['apps.kubernetes.io/pod-index']
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].env[?(@.name == "POD_NAME")].valueFrom.fieldRef.fieldPath
+          value: metadata.name
+      - notExists:
+          path: spec.template.spec.initContainers[?(@.name == "prepare-minion-keys")].env[?(@.name == "EXAMPLE_POD_INDEX")]
+
   - it: prepares keys with a group-readable source
     set:
       agent.minion.allowSelfGeneratedKey: true
@@ -157,3 +266,22 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "agent.minion.privateKeyB64/publicKeyB64 hold a single keypair and cannot be used with agent.replicas > 1; set agent.minion.keySecretName to a Secret with per-pod keys, or enable agent.minion.allowSelfGeneratedKey"
+
+  - it: mounts a shared claim on every minion pod
+    set:
+      agent.replicas: 3
+      agent.minion.allowSelfGeneratedKey: true
+      agent.extraVolumes:
+        - name: snapshots
+          persistentVolumeClaim:
+            claimName: shared-snapshots
+      agent.extraVolumeMounts:
+        - name: snapshots
+          mountPath: /var/lib/salt/snapshots
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "snapshots")].persistentVolumeClaim.claimName
+          value: shared-snapshots
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].volumeMounts[?(@.name == "snapshots")].mountPath
+          value: /var/lib/salt/snapshots

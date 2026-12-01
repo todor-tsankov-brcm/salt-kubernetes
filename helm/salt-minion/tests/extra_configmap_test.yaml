@@ -1,0 +1,42 @@
+suite: minion extra configuration
+templates:
+  - templates/extra-configmap.yaml
+tests:
+  - it: does not create a ConfigMap by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates a YAML file for each configured mapping
+    set:
+      agent.extraConfig:
+        example-one:
+          example_config:
+            setting: example-value
+            nested:
+              key: another-value
+        example-two:
+          enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-minion-config
+      - equal:
+          path: data["example-one.conf"]
+          value: |
+            example_config:
+              nested:
+                key: another-value
+              setting: example-value
+      - equal:
+          path: data["example-two.conf"]
+          value: |
+            enabled: true
+
+  - it: does not create a ConfigMap in external mode
+    set:
+      agent.authMode: external
+      agent.extraConfig.test.example_key: example-value
+    asserts:
+      - hasDocuments:
+          count: 0

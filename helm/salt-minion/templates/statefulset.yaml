@@ -1,7 +1,9 @@
 {{- if eq .Values.agent.authMode "in_cluster" }}
 {{- include "salt-minion.validateKeySource" . -}}
 {{- include "salt-minion.validateReplicas" . -}}
+{{- include "salt-minion.validateExtraConfig" . -}}
 {{- $keySecret := include "salt-minion.keySecretName" . }}
+{{- $extraConfigVolume := include "salt-minion.extraConfigVolumeName" . }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -24,6 +26,10 @@ spec:
       app: salt-minion
   template:
     metadata:
+      {{- with .Values.agent.extraConfig }}
+      annotations:
+        checksum/extra-config: {{ toYaml . | sha256sum | quote }}
+      {{- end }}
       labels:
         app: salt-minion
         app.kubernetes.io/name: salt-minion
@@ -158,11 +164,24 @@ spec:
 
             - name: VAULT_SDB_PROFILE
               value: {{ .Values.agent.vault.sdbProfile | quote }}
+            {{- with .Values.agent.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
 
           volumeMounts:
             - name: minion-pki
               mountPath: /etc/salt/pki/minion
               subPath: minion
+            {{- range $name, $_ := .Values.agent.extraConfig }}
+            {{- $filename := include "salt-minion.extraConfigFileName" $name }}
+            - name: {{ $extraConfigVolume | quote }}
+              mountPath: {{ printf "/etc/salt/minion.d/%s" $filename | quote }}
+              subPath: {{ $filename | quote }}
+              readOnly: true
+            {{- end }}
+            {{- with .Values.agent.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
 
           livenessProbe:
             exec:
@@ -208,4 +227,12 @@ spec:
 
         - name: minion-pki
           emptyDir: {}
+        {{- if .Values.agent.extraConfig }}
+        - name: {{ $extraConfigVolume | quote }}
+          configMap:
+            name: {{ include "salt-minion.extraConfigMapName" . | quote }}
+        {{- end }}
+        {{- with .Values.agent.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
 {{- end }}

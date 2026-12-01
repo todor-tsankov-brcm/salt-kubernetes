@@ -203,6 +203,10 @@ See [values.yaml](values.yaml) for the complete list of configuration options.
 | `namespace` | Namespace of every namespaced object the chart creates | `salt` |
 | `agent.authMode` | `in_cluster` or `external` | `in_cluster` |
 | `agent.replicas` | Number of minion pods. Each pod is a separate minion with its own ID and keypair (see [Multiple replicas](#multiple-replicas)) | `1` |
+| `agent.extraEnv` | Additional Kubernetes environment variable entries for the minion container | `[]` |
+| `agent.extraConfig` | Non-secret minion configuration mappings, keyed by filename without `.conf`. Each is mounted in `/etc/salt/minion.d/` | `{}` |
+| `agent.extraVolumes` | Additional Kubernetes pod volumes | `[]` |
+| `agent.extraVolumeMounts` | Additional Kubernetes volume mounts for the minion container | `[]` |
 | `agent.minion.id` | Explicit minion ID. Empty uses the pod name. Only allowed with `agent.replicas: 1` | `""` |
 | `agent.minion.idPrefix` | Names the StatefulSet; pod `N` is `<idPrefix>-N` and that is its minion ID. Empty uses `salt-minion` | `""` |
 | `agent.minion.keySecretName` | Existing Secret that holds the keys (see [Key Management](#key-management)). Empty uses `<release-name>-keys` | `""` |
@@ -232,6 +236,12 @@ See [values.yaml](values.yaml) for the complete list of configuration options.
 | `rbac.create` | Create RBAC resources | `true` |
 | `rbac.fullAccess` | Grant the minion cluster-admin-equivalent rights (`*` on `*`, in the namespace and cluster wide) | `true` |
 | `serviceAccount.name` | ServiceAccount name | `salt-minion` |
+
+`agent.extraConfig` keys are filenames without `.conf` and each value is a
+mapping written as YAML. Names must start with a letter or number and contain
+only letters, numbers, dots, underscores, or hyphens. The image reserves
+`10-master`, `15-fips`, and `20-runtime`. Changes roll the minion pods so Salt
+loads the updated files. ConfigMaps are not suitable for secrets.
 
 The chart has no persistence settings. The minion's PKI directory is an `emptyDir`,
 and the keys always come from a Secret (see below).

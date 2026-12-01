@@ -1,0 +1,29 @@
+suite: minion extra configuration references
+templates:
+  - templates/extra-configmap.yaml
+  - templates/statefulset.yaml
+release:
+  name: example-release
+tests:
+  - it: references the ConfigMap and file names generated for the release
+    set:
+      agent.minion.keySecretName: example-keys
+      agent.extraConfig:
+        example-settings:
+          example_key: example-value
+    asserts:
+      - template: templates/extra-configmap.yaml
+        equal:
+          path: metadata.name
+          value: example-release-minion-config
+      - template: templates/extra-configmap.yaml
+        exists:
+          path: data["example-settings.conf"]
+      - template: templates/statefulset.yaml
+        equal:
+          path: spec.template.spec.volumes[?(@.name == "minion-extra-config")].configMap.name
+          value: example-release-minion-config
+      - template: templates/statefulset.yaml
+        equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].volumeMounts[?(@.mountPath == "/etc/salt/minion.d/example-settings.conf")].subPath
+          value: example-settings.conf

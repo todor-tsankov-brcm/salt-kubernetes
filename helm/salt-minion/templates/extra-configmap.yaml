@@ -1,0 +1,13 @@
+{{- if and (eq .Values.agent.authMode "in_cluster") .Values.agent.extraConfig }}
+{{- include "salt-minion.validateExtraConfig" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "salt-minion.extraConfigMapName" . | quote }}
+  namespace: {{ .Values.namespace }}
+data:
+  {{- range $name, $config := .Values.agent.extraConfig }}
+  {{ include "salt-minion.extraConfigFileName" $name | quote }}: |
+    {{- toYaml $config | nindent 4 }}
+  {{- end }}
+{{- end }}
