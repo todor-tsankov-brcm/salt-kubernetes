@@ -179,6 +179,9 @@ spec:
               subPath: {{ $filename | quote }}
               readOnly: true
             {{- end }}
+            {{- with .Values.agent.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
 
           livenessProbe:
             exec:
@@ -228,5 +231,8 @@ spec:
         - name: {{ $extraConfigVolume | quote }}
           configMap:
             name: {{ include "salt-minion.extraConfigMapName" . | quote }}
+        {{- end }}
+        {{- with .Values.agent.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
 {{- end }}

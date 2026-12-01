@@ -205,6 +205,8 @@ See [values.yaml](values.yaml) for the complete list of configuration options.
 | `agent.replicas` | Number of minion pods. Each pod is a separate minion with its own ID and keypair (see [Multiple replicas](#multiple-replicas)) | `1` |
 | `agent.extraEnv` | Additional Kubernetes environment variable entries for the minion container | `[]` |
 | `agent.extraConfig` | Non-secret minion configuration mappings, keyed by filename without `.conf`. Each is mounted in `/etc/salt/minion.d/` | `{}` |
+| `agent.extraVolumes` | Additional Kubernetes pod volumes | `[]` |
+| `agent.extraVolumeMounts` | Additional Kubernetes volume mounts for the minion container | `[]` |
 | `agent.minion.id` | Explicit minion ID. Empty uses the pod name. Only allowed with `agent.replicas: 1` | `""` |
 | `agent.minion.idPrefix` | Names the StatefulSet; pod `N` is `<idPrefix>-N` and that is its minion ID. Empty uses `salt-minion` | `""` |
 | `agent.minion.keySecretName` | Existing Secret that holds the keys (see [Key Management](#key-management)). Empty uses `<release-name>-keys` | `""` |

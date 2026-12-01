@@ -65,6 +65,9 @@ agent:
   #   grains:
   #     example_role: example-value
   extraConfig: {}
+  # Additional Kubernetes volumes and mounts for the minion container.
+  extraVolumes: []
+  extraVolumeMounts: []
   # Salt master address. Required when authMode=in_cluster. Also accepts a
   # list, for Salt's native multi-master mode
   # (https://docs.saltproject.io/en/3008/topics/tutorials/multimaster.html) -

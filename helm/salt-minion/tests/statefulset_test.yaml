@@ -266,3 +266,22 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "agent.minion.privateKeyB64/publicKeyB64 hold a single keypair and cannot be used with agent.replicas > 1; set agent.minion.keySecretName to a Secret with per-pod keys, or enable agent.minion.allowSelfGeneratedKey"
+
+  - it: mounts a shared claim on every minion pod
+    set:
+      agent.replicas: 3
+      agent.minion.allowSelfGeneratedKey: true
+      agent.extraVolumes:
+        - name: snapshots
+          persistentVolumeClaim:
+            claimName: shared-snapshots
+      agent.extraVolumeMounts:
+        - name: snapshots
+          mountPath: /var/lib/salt/snapshots
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "snapshots")].persistentVolumeClaim.claimName
+          value: shared-snapshots
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "salt-minion")].volumeMounts[?(@.name == "snapshots")].mountPath
+          value: /var/lib/salt/snapshots
